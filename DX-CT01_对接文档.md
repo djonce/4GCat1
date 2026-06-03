@@ -59,12 +59,15 @@ DX-CT01-A&B 是 4G Cat.1 + BLE 二合一模块，支持 BLE、TCP、UDP、HTTP�
 | TCP 实测 | `AT+TCPNUM=0,"45.79.112.203",4242` 成功，`AT+CIPSEND=0,5` 发送 `hello` 成功 |
 | MQTT 实测 | `broker.emqx.io:1883` 连接成功，订阅/发布/回环接收成功 |
 | GPS/GNSS 实测 | 室内 90 秒未定位；窗边复测 38 秒获得有效定位，约 `30.2452,119.9326` |
+| BLE 实测 | 串口 AT 查询正常，蓝牙名 `CT02`，地址 `88db100009fa`，广播 `+BLEADV=1` |
 
 注意：当前固件不支持通用 `AT+CIPOPEN` 建连命令，返回 `ERROR=104`。按 DX-CT01 UART 文档，TCP/UDP 建连应使用 `AT+TCPNUM`、`AT+TCPCONN`、`AT+UDPNUM`、`AT+UDPCONN`。
 
 补充实测：资料示例中的 `112.125.89.8:45210/45230/45651` 当前返回 `ERROR=202`，属于服务器连接失败；换用公网 TCP echo 服务 `tcpbin.com:4242` 后 `AT+TCPNUM`、`AT+CIPSEND`、`AT+CIPCLOSE` 均验证通过。
 
 GPS/GNSS 补充实测：`AT+MGPSC?` 初始为 `+MGPSC: 0`；执行 `AT+MGPSC=1` 返回 `OK` 后持续输出 NMEA。首次室内 90 秒采样中 `GNRMC` 状态为 `V`，`GNGGA` fix quality 为 `0`，卫星数 `00`，未获得有效经纬度。将 GPS/北斗天线放到窗边后复测，38 秒获得有效定位：`GNRMC` 状态为 `A`，`GNGGA` fix quality 为 `1`，卫星数 `04`，HDOP `4.46`，经纬度约 `30.2452,119.9326`。测试结束后已执行 `AT+MGPSC=0` 关闭 GPS 输出。
+
+BLE 补充实测：通过串口执行 `AT+BLENAME` 返回 `+BLENAME=CT02`，`AT+LADDR` 返回 `+LADDR=88db100009fa`，`AT+BLEADV` 返回 `+BLEADV=1`，`AT+BLUFISEND` 返回 `+BLUFISEND=0`；再次执行 `AT+BLEADV=1` 返回 `OK`，说明模块侧 BLE AT 命令、蓝牙地址读取和广播开关均正常。macOS 侧 CoreBluetooth 临时扫描器未拿到系统蓝牙状态回调，`system_profiler SPBluetoothDataType` 也返回 controllerInfo 为空，因此电脑侧空中扫描未形成有效结论。建议用手机 BLE 扫描工具或资料包 APP 搜索 `CT02` 继续确认空中广播和连接。
 
 ## 4. 硬件对接
 
@@ -509,6 +512,32 @@ AT+BLUFISEND=1
 ```
 
 `AT+BLUFISEND=1` 进入 BLE 透传模式后，退出方式为发送无结束符的 `+++`。
+
+当前串口侧 BLE 实测回包：
+
+```text
+>>> AT+BLENAME
++BLENAME=CT02
+
+>>> AT+LADDR
++LADDR=88db100009fa
+
+>>> AT+BLEADV
++BLEADV=1
+
+>>> AT+BLUFISEND
++BLUFISEND=0
+
+>>> AT+BLEADV=1
+OK
+```
+
+手机侧验证建议：
+
+1. 使用资料包中的“大夏龙雀”手机 APP，或任意 BLE 扫描工具。
+2. 搜索设备名 `CT02`。
+3. 连接后确认服务 UUID `FFE0`，特征 UUID `FFE1/FFE2`。
+4. 如需测试 BLE 透传，再执行 `AT+BLUFISEND=1`；退出透传发送无结束符 `+++`。
 
 ## 13. 主控软件建议
 
